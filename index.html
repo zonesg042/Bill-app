@@ -405,6 +405,7 @@
           <th>કામના દિવસ</th>
           <th>શિક્ષકનો પાસવર્ડ (ફક્ત એડમિન બદલી શકે)</th>
           <th>બિલ</th>
+          <th>દૂર કરો</th>
         </tr>
       </thead>
       <tbody id="admin-teacher-list"></tbody>
@@ -1275,7 +1276,7 @@ function attachRealtimeListeners() {
       const nb = parseInt(String(b.code).replace(/\D/g, "")) || 0;
       return na - nb;
     });
-    if (list.length > 0) {
+    if (list.length > 0 || snap.docChanges().some(c => c.type === "removed")) {
       localStorage.setItem("gsos_teachers", JSON.stringify(list));
       populateTeacherDropdown();
       const ae = document.activeElement;
@@ -1291,6 +1292,7 @@ function attachRealtimeListeners() {
     snap.forEach(doc => {
       recs[doc.id] = doc.data();
     });
+    snap.docChanges().forEach(c => { if (c.type === "removed") delete recs[c.doc.id]; });
     localStorage.setItem("gsos_records", JSON.stringify(recs));
     if (currentTeacher && !document.getElementById("workspace-section").classList.contains("hidden")) {
       // Only re-render bill totals if user is not actively typing in an input
@@ -1560,6 +1562,7 @@ function renderAdminList() {
         ${t.pass ? '<span class="badge badge-ok">સેટ</span>' : '<span class="badge badge-lock">બાકી</span>'}
       </td>
       <td><button class="btn btn-success" onclick="adminViewBill(${idx})">📄 બિલ જુઓ</button></td>
+      <td><button class="btn btn-danger" onclick="deleteTeacher('${t.code}')">🗑 દૂર કરો</button></td>
     </tr>
   `).join("");
   renderCentersAdmin();
@@ -1902,6 +1905,37 @@ async function addNewTeacher() {
   document.getElementById("new-t-name").value = "";
   document.getElementById("new-t-school").value = "";
   alert("✅ નવા શિક્ષક ઉમેરાઈ ગયા છે!");
+}
+
+// એડમિન દ્વારા શિક્ષક દૂર કરો: શિક્ષકની માહિતી + તેનું બિલ/રેકોર્ડ બંને કાયમ માટે દૂર થાય છે
+async function deleteTeacher(code) {
+  const teachers = getTeachers();
+  const t = teachers.find(x => x.code === code);
+  if (!t) return alert("❌ શિક્ષક મળ્યા નથી.");
+  if (!confirm(`"${t.name}" (${t.code}) ને દૂર કરવા છે?\n\nઆ શિક્ષકની બધી માહિતી અને તેનું બિલ કાયમ માટે ડિલીટ થઈ જશે. આ કામ પાછું લઈ શકાશે નહીં.`)) return;
+  if (!confirm(`છેલ્લી ખાતરી: "${t.name}" નો ડેટા અને બિલ ખરેખર ડિલીટ કરવો છે?`)) return;
+  try {
+    if (isFirebaseConnected && db) {
+      setSyncStatus("saving", "⏳ ડિલીટ થઈ રહ્યું છે...");
+      const batch = db.batch();
+      batch.delete(db.collection("gsos_teachers").doc(code));
+      batch.delete(db.collection("gsos_records").doc(code));
+      await batch.commit();
+      setSyncStatus("online", "🟢 Firebase કનેક્ટેડ (Live Sync)");
+    }
+    saveTeachers(teachers.filter(x => x.code !== code));
+    const recs = getRecords();
+    delete recs[code];
+    saveRecords(recs);
+    if (currentTeacher && currentTeacher.code === code) currentTeacher = null;
+    if (authTeacherCode === code) authTeacherCode = null;
+    populateTeacherDropdown();
+    renderAdminList();
+    alert(`✅ "${t.name}" અને તેનું બિલ દૂર થઈ ગયા છે.`);
+  } catch (err) {
+    setSyncStatus && setSyncStatus("error", "🔴 ડિલીટ એરર");
+    alert("❌ ડિલીટ કરવામાં ભૂલ આવી: " + err.message);
+  }
 }
 
 let authTeacherCode = null;   // પાસવર્ડથી લોગીન થયેલ શિક્ષકનો કોડ
