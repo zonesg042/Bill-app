@@ -338,6 +338,7 @@
         <input type="file" id="excel-upload-input" accept=".xlsx,.xls" style="display:none;" onchange="handleExcelUpload(this)">
         <button class="btn btn-warning" onclick="document.getElementById('rep-upload-input').click()">📤 સરકારી પ્રતિનિધિ ડ્યુટી Excel અપલોડ કરો</button>
         <input type="file" id="rep-upload-input" accept=".xlsx,.xls" style="display:none;" onchange="handleRepUpload(this)">
+        <button class="btn btn-warning" onclick="openDateReport()">📅 તારીખ મુજબ કેન્દ્ર-શિક્ષક રિપોર્ટ</button>
         <button class="btn btn-primary" onclick="showAllBills()">🖨️ બધા શિક્ષકોનું બિલ એકસાથે</button>
         <button class="btn btn-success" id="sync-local-btn" onclick="syncLocalToFirebase()">☁️ લોકલ ડેટા Firebase માં અપલોડ કરો</button>
         <button class="btn btn-danger" onclick="showSection(&#39;login-section&#39;)">બહાર નીકળો</button>
@@ -857,6 +858,24 @@
 </div>
 
 <!-- ADMIN PASSWORD CHANGE MODAL -->
+<div id="date-report-modal" class="modal-backdrop hidden no-print">
+  <div class="modal-box" style="max-width:900px; width:96%; max-height:90vh; overflow:auto;">
+    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px; gap:8px; flex-wrap:wrap;">
+      <h2 style="margin:0; color:var(--primary); font-size:18px;">📅 તારીખ મુજબ: કયા કેન્દ્ર પર કયા શિક્ષક</h2>
+      <button class="btn btn-light" onclick="closeDateReport()" style="border:1px solid #cbd5e1;">✕ બંધ</button>
+    </div>
+    <div style="display:flex; gap:10px; flex-wrap:wrap; align-items:center; margin-bottom:12px;">
+      <label style="margin:0;">તારીખ પસંદ કરો:</label>
+      <select id="dr-select" onchange="drFromSelect()" style="width:auto;"></select>
+      <span>અથવા</span>
+      <input type="date" id="dr-date" onchange="drFromDate()" style="width:auto;">
+      <button class="btn btn-primary" onclick="printDateReport()">🖨️ પ્રિન્ટ</button>
+    </div>
+    <div id="dr-summary" style="font-size:13px; margin-bottom:10px;"></div>
+    <div id="dr-result"></div>
+  </div>
+</div>
+
 <div id="admin-pass-modal" class="modal-backdrop hidden no-print">
   <div class="modal-box" style="max-width:420px;">
     <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
@@ -1905,6 +1924,94 @@ async function addNewTeacher() {
   document.getElementById("new-t-name").value = "";
   document.getElementById("new-t-school").value = "";
   alert("✅ નવા શિક્ષક ઉમેરાઈ ગયા છે!");
+}
+
+
+// ============================================================================
+// તારીખ મુજબ રિપોર્ટ: પસંદ કરેલી તારીખે કયા કેન્દ્ર પર કયા શિક્ષક હતા
+// એક જ કેન્દ્ર પર એકથી વધુ શિક્ષક હોય તો હાઇલાઇટ થાય છે
+// ============================================================================
+function drIso(dmy) { const m = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(dmy); return m ? `${m[3]}-${m[2].padStart(2,"0")}-${m[1].padStart(2,"0")}` : ""; }
+function drDmy(iso) { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso); return m ? `${m[3]}/${m[2]}/${m[1]}` : ""; }
+function drEsc(v) { return String(v == null ? "" : v).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;"); }
+
+function openDateReport() {
+  const sel = document.getElementById("dr-select");
+  sel.innerHTML = DATES.map(d => `<option value="${d.id}">${d.date}</option>`).join("");
+  const di = document.getElementById("dr-date");
+  if (DATES.length) {
+    di.min = drIso(DATES[0].date); di.max = drIso(DATES[DATES.length - 1].date);
+    di.value = drIso(DATES[0].date);
+  }
+  document.getElementById("date-report-modal").classList.remove("hidden");
+  renderDateReport();
+}
+function closeDateReport() { document.getElementById("date-report-modal").classList.add("hidden"); }
+function drFromSelect() {
+  const d = DATES.find(x => x.id == document.getElementById("dr-select").value);
+  if (d) document.getElementById("dr-date").value = drIso(d.date);
+  renderDateReport();
+}
+function drFromDate() {
+  const dmy = drDmy(document.getElementById("dr-date").value);
+  const d = DATES.find(x => x.date === dmy);
+  if (d) document.getElementById("dr-select").value = d.id;
+  renderDateReport();
+}
+
+function renderDateReport() {
+  const dmy = drDmy(document.getElementById("dr-date").value);
+  const dateObj = DATES.find(x => x.date === dmy);
+  const out = document.getElementById("dr-result"), sum = document.getElementById("dr-summary");
+  if (!dateObj) {
+    sum.innerHTML = "";
+    out.innerHTML = '<p style="color:#b91c1c; font-weight:600;">❌ આ તારીખ પરીક્ષાની તારીખોમાં નથી. ઉપરના લિસ્ટમાંથી તારીખ પસંદ કરો.</p>';
+    return;
+  }
+  const recs = getRecords();
+  const byCenter = {};   // cid -> { center, list:[{teacher, shift}] }
+  getTeachers().forEach(t => {
+    if (!recs[t.code]) return;
+    validDuties(normRecord(recs[t.code], t)).forEach(r => {
+      if (r.dno != dateObj.id) return;
+      const c = CENTERS.find(x => x.id == r.cno);
+      if (!c) return;
+      (byCenter[c.id] = byCenter[c.id] || { center: c, list: [] }).list.push({ t, shift: r.shift === "E" ? "E" : "M" });
+    });
+  });
+  const groups = CENTERS.filter(c => byCenter[c.id]).map(c => byCenter[c.id]);
+  let same = 0, multi = 0, total = 0;
+  groups.forEach(g => {
+    total += g.list.length;
+    const cnt = {}; g.list.forEach(x => cnt[x.shift] = (cnt[x.shift] || 0) + 1);
+    g.sameShift = Object.values(cnt).some(n => n > 1);
+    g.multi = g.list.length > 1;
+    if (g.sameShift) same++; else if (g.multi) multi++;
+  });
+  sum.innerHTML = `<strong>${dateObj.date}</strong>: કુલ <strong>${groups.length}</strong> કેન્દ્ર, <strong>${total}</strong> ડ્યુટી. ` +
+    (same ? `<span style="background:#fecaca; color:#991b1b; padding:2px 8px; border-radius:4px; font-weight:700;">🔴 એક જ પાળીમાં એક જ કેન્દ્ર પર એકથી વધુ શિક્ષક: ${same} કેન્દ્ર</span> ` : "") +
+    (multi ? `<span style="background:#fef08a; color:#854d0e; padding:2px 8px; border-radius:4px; font-weight:700;">🟡 અલગ પાળીમાં એક જ કેન્દ્ર પર એકથી વધુ શિક્ષક: ${multi} કેન્દ્ર</span>` : "") +
+    (!same && !multi && groups.length ? '<span style="color:#166534; font-weight:700;">✅ કોઈ કેન્દ્ર પર એકથી વધુ શિક્ષક નથી</span>' : "");
+  if (!groups.length) { out.innerHTML = '<p style="color:#475569;">આ તારીખે કોઈ શિક્ષકની ડ્યુટી ભરાયેલી નથી.</p>'; return; }
+  out.innerHTML = `<table class="entry-table" id="dr-table"><thead><tr><th>ક્રમ</th><th>કેન્દ્ર</th><th>પાળી</th><th>શિક્ષકનું નામ</th><th>શાળા</th><th>નોંધ</th></tr></thead><tbody>` +
+    groups.map((g, i) => {
+      const bg = g.sameShift ? "#fecaca" : (g.multi ? "#fef08a" : "");
+      const note = g.sameShift ? "🔴 એક જ પાળીમાં એકથી વધુ શિક્ષક!" : (g.multi ? "🟡 એકથી વધુ શિક્ષક (અલગ પાળી)" : "");
+      const list = g.list.slice().sort((a, b) => (a.shift === "E" ? 1 : 0) - (b.shift === "E" ? 1 : 0));
+      return list.map((x, j) => `<tr style="${bg ? "background:" + bg + ";" : ""}">` +
+        (j === 0 ? `<td rowspan="${list.length}"><strong>${i + 1}</strong></td><td rowspan="${list.length}" class="text-left"><strong>${drEsc(g.center.name)}</strong></td>` : "") +
+        `<td>${x.shift === "E" ? "ઈવનિંગ" : "મોર્નિંગ"}</td><td class="text-left">${drEsc(x.t.name)} (${drEsc(x.t.code)})</td><td class="text-left">${drEsc(x.t.school)}</td>` +
+        (j === 0 ? `<td rowspan="${list.length}" style="font-weight:700;">${note}</td>` : "") + `</tr>`).join("");
+    }).join("") + "</tbody></table>";
+}
+
+function printDateReport() {
+  const html = document.getElementById("dr-result").innerHTML;
+  const title = document.getElementById("dr-summary").innerText;
+  const w = window.open("", "_blank");
+  if (!w) return alert("પ્રિન્ટ વિન્ડો ખૂલી શકી નથી. પોપ-અપ મંજૂર કરો.");
+  w.document.write(`<html><head><meta charset="utf-8"><title>તારીખ મુજબ રિપોર્ટ</title><style>body{font-family:sans-serif;padding:16px}table{border-collapse:collapse;width:100%}th,td{border:1px solid #000;padding:5px 8px;font-size:13px;text-align:center}.text-left{text-align:left}th{background:#e2e8f0}</style></head><body><h3>${drEsc(title)}</h3>${html}</body></html>`);
+  w.document.close(); w.focus(); setTimeout(() => w.print(), 300);
 }
 
 // એડમિન દ્વારા શિક્ષક દૂર કરો: શિક્ષકની માહિતી + તેનું બિલ/રેકોર્ડ બંને કાયમ માટે દૂર થાય છે
