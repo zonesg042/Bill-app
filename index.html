@@ -290,7 +290,7 @@
 
 <div class="topbar no-print">
   <h1>
-    <span>📋 પુરસ્કાર તથા મુસાફરી ભાડા ભથ્થા બિલ સિસ્ટમ (ઝોન-SSC-02/HSC-37)</span>
+    <span>📋 પુરસ્કાર તથા મુસાફરી ભાડા ભથ્થા બિલ સિસ્ટમ (ઝોન-<span class="z-code">SSC-02/HSC-37</span>)</span>
     <span id="firebase-status-pill" class="sync-pill offline">🟠 ઓફલાઇન મોડ (LocalStorage)</span>
   </h1>
   <div class="topbar-actions">
@@ -358,6 +358,26 @@
       <div id="rep-duty-stats" style="font-size:12px; color:#334155; margin-bottom:6px;"></div>
       <div id="rep-duty-warn" style="font-size:12px; background:#fef3c7; border-radius:6px; padding:6px 10px; margin-bottom:6px;" class="hidden"></div>
       <div style="overflow-x:auto;"><table class="entry-table" id="rep-duty-table"></table></div>
+    </div>
+
+    <!-- ઝોન માહિતી (એડમિન) -->
+    <div id="zone-info-card" style="margin-bottom:18px; padding:12px; border:2px solid #c7d2fe; border-radius:8px; background:#f8faff;">
+      <h3 style="margin:0 0 4px; color:var(--primary);">🏢 ઝોન માહિતી (ઝોનલ અધિકારી, ઝોનનું નામ, તારીખો)</h3>
+      <p style="font-size:12px; color:#475569; margin:0 0 10px;">અહીં બદલેલી માહિતી આપમેળે બધા બિલ, પ્રિન્ટ અને હેડરમાં આવી જશે. ઝોનલ અધિકારી બદલાય ત્યારે ફક્ત અહીં નામ બદલો અને "💾 ઝોન માહિતી સેવ કરો" દબાવો.</p>
+      <div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(240px,1fr)); gap:10px;">
+        <div><label>ઝોનલ અધિકારીનું નામ:</label><input type="text" id="z-officer-in"></div>
+        <div><label>ઝોન કોડ (દા.ત. SSC-02/HSC-37):</label><input type="text" id="z-code-in"></div>
+        <div><label>ઝોન શાળા / કચેરીનું નામ (બિલમાં સ્ટેશન તરીકે):</label><input type="text" id="z-school-in"></div>
+        <div><label>ઝોનનું સ્થળ (દા.ત. પાલડી):</label><input type="text" id="z-place-in"></div>
+        <div><label>પરીક્ષાનું નામ (દા.ત. GSOS-2026):</label><input type="text" id="z-exam-in"></div>
+        <div><label>ઝોન શરૂ થયા તારીખ (DD/MM/YYYY):</label><input type="text" id="z-start-in" placeholder="30/11/2026"></div>
+        <div><label>ઝોન પૂરી થયા તારીખ (DD/MM/YYYY):</label><input type="text" id="z-end-in" placeholder="09/12/2026"></div>
+      </div>
+      <div style="display:flex; gap:8px; flex-wrap:wrap; margin-top:10px; align-items:center;">
+        <button class="btn btn-success" onclick="saveZoneInfo()">💾 ઝોન માહિતી સેવ કરો</button>
+        <button class="btn btn-warning" onclick="applyZoneDatesToAllTeachers()">📅 આ તારીખ બધા શિક્ષકોના બિલમાં લાગુ કરો</button>
+        <span id="zone-save-msg" style="font-size:12px; color:#166534;"></span>
+      </div>
     </div>
 
     <div style="margin-bottom:15px;">
@@ -528,7 +548,7 @@
         </div>
       </div>
 
-      <h3 style="margin:18px 0 8px 0; font-size:15px; color:var(--secondary);">🚌 શાળા ↔ ઝોન (પાલડી): અંતર અને સમય - મોર્નિંગ / ઈવનિંગ પાળી મુજબ</h3>
+      <h3 style="margin:18px 0 8px 0; font-size:15px; color:var(--secondary);">🚌 શાળા ↔ ઝોન (<span class="z-place">પાલડી</span>): અંતર અને સમય - મોર્નિંગ / ઈવનિંગ પાળી મુજબ</h3>
       <table class="entry-table">
         <thead>
           <tr>
@@ -617,7 +637,7 @@
           <thead>
             <tr>
               <td colspan="15" class="bill-title">પુરસ્કાર તથા મુસાફરી ભાડા ભથ્થા માટેની રુટ ડાયરી</td>
-              <td colspan="3" class="bold text-center">ઝોન-SSC-02/HSC-37</td>
+              <td colspan="3" class="bold text-center">ઝોન-<span class="z-code">SSC-02/HSC-37</span></td>
             </tr>
             <tr>
               <td colspan="2" class="bold">નામ :-</td>
@@ -625,7 +645,7 @@
               <td colspan="2" class="bold">ગ્રેડ પે :-</td>
               <td colspan="3" id="b-gradepay"></td>
               <td colspan="2" class="bold">પરીક્ષા :-</td>
-              <td class="bold">GSOS-2026</td>
+              <td class="bold z-exam">GSOS-2026</td>
               <td class="bold">વાઉચર નં. :-</td>
               <td id="b-voucher"></td>
             </tr>
@@ -732,7 +752,7 @@
               <td colspan="3" class="bold">નાણા લેનાર કર્મચારીની સહી :</td>
               <td colspan="8"></td>
               <td colspan="3" rowspan="2" class="text-center bold">સિક્કો</td>
-              <td colspan="4" class="bold">ઝોનલ અધિકારીનું નામ : હિમાંશુકુમાર એમ. પટેલ</td>
+              <td colspan="4" class="bold">ઝોનલ અધિકારીનું નામ : <span class="z-officer">હિમાંશુકુમાર એમ. પટેલ</span></td>
             </tr>
             <tr>
               <td colspan="3" class="bold">નાણા લેનાર કર્મચારીનું નામ :</td>
@@ -745,7 +765,7 @@
           <thead>
             <tr class="nb"><td colspan="17" class="bill-title">ગુજરાત માધ્યમિક અને ઉચ્ચતર માધ્યમિક શિક્ષણ બોર્ડ, ગાંધીનગર</td></tr>
             <tr class="nb"><td colspan="17" class="bill-title">પુરસ્કારની તથા મુસાફરી ભાડા ભથ્થાં માટેની રૂટ ડાયરી</td></tr>
-            <tr class="nb"><td colspan="17" class="bill-title">GSOS-2026 &nbsp;&nbsp; (ઝોન-SSC-02/HSC-37)</td></tr>
+            <tr class="nb"><td colspan="17" class="bill-title"><span class="z-exam">GSOS-2026</span> &nbsp;&nbsp; (ઝોન-<span class="z-code">SSC-02/HSC-37</span>)</td></tr>
             <tr class="nb">
               <td class="bold">નામ</td><td colspan="5" id="l-name" class="ul bold"></td>
               <td colspan="2" class="bold">ગ્રેડ પે</td><td colspan="3" id="l-gradepay" class="ul"></td>
@@ -823,7 +843,7 @@
                 આથી પ્રમાણિત કરી આપવામાં આવે છે કે સદર પત્રકમાં<br>
                 ભરેલ તમામ વિગતો સાચી છે. તેની ખરાઈ કરવામાં આવેલ છે.<br>
                 <strong>ઝોનલ અધિકારીની સહી :</strong><br>
-                <strong>ઝોનલ અધિકારીનું નામ :</strong> હિમાંશુકુમાર એમ. પટેલ<br>
+                <strong>ઝોનલ અધિકારીનું નામ :</strong> <span class="z-officer">હિમાંશુકુમાર એમ. પટેલ</span><br>
                 <strong>સિક્કો</strong>
               </td>
             </tr>
@@ -952,6 +972,88 @@ const DEFAULT_CENTERS = [
   { id: 4, name: "K.R.K.VERMA SCHOOL", pcode: 1, dist: 3, shifts: [{ key: "M", in1: "08:30", in2: "09:00", out1: "13:50", out2: "14:30" }] },
   { id: 5, name: "CENTRAL JAIL", pcode: 1, dist: 1, shifts: [{ key: "M", in1: "01:15", in2: "01:45", out1: "19:00", out2: "19:45" }] }
 ];
+// ============================================================================
+// ઝોન માહિતી (એડમિન બદલી શકે) - ઝોનલ અધિકારી, ઝોન નામ, તારીખો
+// ============================================================================
+const DEFAULT_ZONE = {
+  officer: "હિમાંશુકુમાર એમ. પટેલ",
+  code: "SSC-02/HSC-37",
+  school: "દિવાન બલ્લુભાઈ માધ્યમિક શાળા, પાલડી",
+  place: "પાલડી",
+  exam: "GSOS-2026",
+  startDate: "30/11/2026",
+  endDate: "09/12/2026"
+};
+let ZONE = Object.assign({}, DEFAULT_ZONE);
+
+function loadZone() {
+  try {
+    const raw = localStorage.getItem("gsos_zone");
+    if (raw) ZONE = Object.assign({}, DEFAULT_ZONE, JSON.parse(raw));
+  } catch (e) { ZONE = Object.assign({}, DEFAULT_ZONE); }
+}
+
+function applyZoneInfo() {
+  const map = { "z-officer": ZONE.officer, "z-code": ZONE.code, "z-place": ZONE.place, "z-exam": ZONE.exam };
+  Object.keys(map).forEach(cls => {
+    document.querySelectorAll("." + cls).forEach(el => { el.textContent = map[cls]; });
+  });
+  document.title = "પુરસ્કાર તથા મુસાફરી ભાડા ભથ્થા સોફ્ટવેર (" + ZONE.exam + ") - Firebase Cloud";
+}
+
+function fillZoneForm() {
+  const set = (id, v) => { const el = document.getElementById(id); if (el) el.value = v || ""; };
+  set("z-officer-in", ZONE.officer); set("z-code-in", ZONE.code); set("z-school-in", ZONE.school);
+  set("z-place-in", ZONE.place); set("z-exam-in", ZONE.exam);
+  set("z-start-in", ZONE.startDate); set("z-end-in", ZONE.endDate);
+}
+
+function persistZone() {
+  localStorage.setItem("gsos_zone", JSON.stringify(ZONE));
+  if (isFirebaseConnected && db) {
+    db.collection("gsos_config").doc("zone").set(ZONE).then(() => {
+      setSyncStatus("online", "🟢 Firebase કનેક્ટેડ (સેવ થયું)");
+    }).catch(e => { console.error(e); setSyncStatus("error", "🔴 ક્લાઉડ સેવ એરર"); });
+  }
+}
+
+function saveZoneInfo() {
+  const g = id => (document.getElementById(id).value || "").trim();
+  ZONE = {
+    officer: g("z-officer-in") || DEFAULT_ZONE.officer,
+    code: g("z-code-in") || DEFAULT_ZONE.code,
+    school: g("z-school-in") || DEFAULT_ZONE.school,
+    place: g("z-place-in") || DEFAULT_ZONE.place,
+    exam: g("z-exam-in") || DEFAULT_ZONE.exam,
+    startDate: g("z-start-in") || DEFAULT_ZONE.startDate,
+    endDate: g("z-end-in") || DEFAULT_ZONE.endDate
+  };
+  persistZone();
+  applyZoneInfo();
+  if (currentTeacher && !document.getElementById("workspace-section").classList.contains("hidden")) {
+    loadTeacherWorkspace(currentTeacher);
+  }
+  const m = document.getElementById("zone-save-msg");
+  m.innerText = "✅ ઝોન માહિતી સેવ થઈ ગઈ";
+  setTimeout(() => { m.innerText = ""; }, 3000);
+}
+
+function applyZoneDatesToAllTeachers() {
+  if (!confirm("બધા શિક્ષકોના બિલમાં પરીક્ષા શરૂ/પૂરી તારીખ બદલીને " + ZONE.startDate + " થી " + ZONE.endDate + " કરવી છે? (પહેલા 'ઝોન માહિતી સેવ કરો' દબાવ્યું હોવું જોઈએ)")) return;
+  const recs = getRecords();
+  Object.keys(recs).forEach(code => {
+    recs[code].startDate = ZONE.startDate;
+    recs[code].endDate = ZONE.endDate;
+  });
+  saveRecords(recs);
+  if (isFirebaseConnected && db) {
+    const batch = db.batch();
+    Object.keys(recs).forEach(code => batch.set(db.collection("gsos_records").doc(code), recs[code]));
+    batch.commit().catch(e => console.error(e));
+  }
+  alert("✅ તારીખ બધા શિક્ષકોના બિલમાં લાગુ થઈ ગઈ.");
+}
+
 let CENTERS = [];
 const SHIFT_LABEL = { M: "☀️ મોર્નિંગ", E: "🌙 ઈવનિંગ" };
 
@@ -998,6 +1100,7 @@ let unsubTeachers = null;
 let unsubRecords = null;
 let unsubConfig = null;
 let unsubCenters = null;
+let unsubZone = null;
 let cloudSaveTimer = null;
 let currentTeacher = null;
 
@@ -1020,7 +1123,7 @@ function initLocalStorage() {
         school: "SHIV VIDHYALAY HIGHER SEC. SCHOOL, GHATLODIA",
         address: "", voucher: "", gradepay: "4200", designation: "મ.શી",
         schooltype: "GRANTED", zoneDist: 1, leaveTime: "07:30", reachTime: "08:13",
-        startDate: "30/11/2026", endDate: "09/12/2026",
+        startDate: ZONE.startDate, endDate: ZONE.endDate,
         rows: [
           { cno: "5", dno: "1", in1: "01:15", in2: "01:45", out1: "19:00", out2: "19:45", rickshaw: 0 },
           { cno: "2", dno: "2", in1: "08:30", in2: "08:15", out1: "13:30", out2: "13:45", rickshaw: 0 },
@@ -1104,6 +1207,11 @@ async function seedFirestoreIfEmpty() {
     });
   }
 
+  const zoneDoc = await db.collection("gsos_config").doc("zone").get();
+  if (!zoneDoc.exists) {
+    await db.collection("gsos_config").doc("zone").set(ZONE);
+  }
+
   const centersDoc = await db.collection("gsos_config").doc("centers").get();
   if (!centersDoc.exists) {
     await db.collection("gsos_config").doc("centers").set({ list: CENTERS });
@@ -1135,6 +1243,7 @@ function attachRealtimeListeners() {
   if (unsubCenters) unsubCenters();
   if (unsubTeachers) unsubTeachers();
   if (unsubRecords) unsubRecords();
+  if (unsubZone) unsubZone();
 
   unsubCenters = db.collection("gsos_config").doc("centers").onSnapshot(doc => {
     if (doc.exists && Array.isArray(doc.data().list)) {
@@ -1142,6 +1251,17 @@ function attachRealtimeListeners() {
       localStorage.setItem("gsos_centers", JSON.stringify(CENTERS));
       const act = document.activeElement ? document.activeElement.tagName : "";
       if (!document.getElementById("admin-section").classList.contains("hidden") && act !== "INPUT") renderCentersAdmin();
+    }
+  });
+
+  if (typeof unsubZone !== "undefined" && unsubZone) unsubZone();
+  unsubZone = db.collection("gsos_config").doc("zone").onSnapshot(doc => {
+    if (doc.exists) {
+      ZONE = Object.assign({}, DEFAULT_ZONE, doc.data());
+      localStorage.setItem("gsos_zone", JSON.stringify(ZONE));
+      applyZoneInfo();
+      const act = document.activeElement ? document.activeElement.tagName : "";
+      if (act !== "INPUT") fillZoneForm();
     }
   });
 
@@ -1309,6 +1429,7 @@ async function syncLocalToFirebase() {
     setSyncStatus("saving", "⏳ અપલોડ થઈ રહ્યું છે...");
     const batch = db.batch();
     batch.set(db.collection("gsos_config").doc("centers"), { list: CENTERS });
+    batch.set(db.collection("gsos_config").doc("zone"), ZONE);
     getTeachers().forEach(t => {
       batch.set(db.collection("gsos_teachers").doc(t.code), t);
     });
@@ -1378,6 +1499,7 @@ function openAdminModal() {
   if (isFirebaseConnected) {
     if (!requireEditor()) return;
     renderAdminList();
+    fillZoneForm();
     showSection("admin-section");
     return;
   }
@@ -1385,6 +1507,7 @@ function openAdminModal() {
   if (entered === null) return;
   if (entered === localStorage.getItem("gsos_admin_pass")) {
     renderAdminList();
+    fillZoneForm();
     showSection("admin-section");
   } else {
     alert("❌ ખોટો એડમિન પાસવર્ડ!");
@@ -1550,8 +1673,8 @@ function buildImportPlan(teacherRows, dutyRows, existingTeachers, existingRecord
       schooltype: st,
       billFormat: old.billFormat || "auto",
       localNote: xlText(r[20]) || old.localNote || "",
-      startDate: xlDate(r[18]) || "30/11/2026",
-      endDate: xlDate(r[19]) || "09/12/2026",
+      startDate: xlDate(r[18]) || ZONE.startDate,
+      endDate: xlDate(r[19]) || ZONE.endDate,
       shiftInfo: { M, E },
       zoneDist: M.dist, leaveTime: M.go1, reachTime: M.go2,
       rows: old.rows || blankRows()
@@ -1951,7 +2074,7 @@ function blankRecord(t) {
   return {
     school: (t && t.school) || "", address: "", voucher: "", gradepay: "4200", designation: "મ.શી",
     schooltype: "GRANTED", billFormat: "auto", localNote: "",
-    startDate: "30/11/2026", endDate: "09/12/2026",
+    startDate: ZONE.startDate, endDate: ZONE.endDate,
     shiftInfo: {
       M: { dist: 1, go1: "07:30", go2: "08:13", back1: "", back2: "" },
       E: { dist: 1, go1: "", go2: "", back1: "", back2: "" }
@@ -2107,8 +2230,8 @@ function loadTeacherWorkspace(t) {
   document.getElementById("t-schooltype").value = data.schooltype;
   document.getElementById("t-billformat").value = data.billFormat;
   document.getElementById("t-localnote").value = data.localNote;
-  document.getElementById("t-start-date").value = data.startDate;
-  document.getElementById("t-end-date").value = data.endDate;
+  document.getElementById("t-start-date").value = data.startDate || ZONE.startDate;
+  document.getElementById("t-end-date").value = data.endDate || ZONE.endDate;
   ["M", "E"].forEach(k => {
     const si = data.shiftInfo[k];
     document.getElementById(`s-${k}-dist`).value = si.dist;
@@ -2317,7 +2440,7 @@ function renderBill() {
   document.getElementById("b-end-date").innerText = data.endDate;
   document.getElementById("b-address").innerText = data.address;
 
-  const zoneName = "દિવાન બલ્લુભાઈ માધ્યમિક શાળા, પાલડી";
+  const zoneName = ZONE.school;
 
   // ---- ડ્યુટીની યાદી ----
   const active = [];
@@ -2503,8 +2626,11 @@ function applyPrintSettings() {
 }
 
 // Initialize app
+loadZone();
 loadCenters();
 initLocalStorage();
+applyZoneInfo();
+fillZoneForm();
 populateTeacherDropdown();
 initFirebase();
 </script>
